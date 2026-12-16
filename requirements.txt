@@ -1,0 +1,9 @@
+# Runtime dependencies for Phase 2/3 FastAPI Custom Web + HF Spaces Docker (Python 3.11 / 3.12)
+# Note: tensorflow-cpu currently targets Python 3.10-3.12; local Python 3.14 tests use numpy/pillow/matplotlib only.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+pillow==11.1.0
+numpy==2.0.2
+matplotlib==3.10.0
+tensorflow-cpu==2.18.0

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+
+# Notebooks & IDE
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+
+# Datasets & large weights (tracked separately or hosted on HF Hub/LFS)
+data/
+models/*.keras
+models/*.h5
+*.zip
