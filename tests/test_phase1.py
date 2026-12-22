@@ -124,7 +124,8 @@ class TestColabNotebook(unittest.TestCase):
         self.assertIn("safe_mode=True", self.full_code)
         self.assertIn("BatchNormalization", self.full_code)
         self.assertIn("compute_class_weight", self.full_code)
-        self.assertIn("StratifiedGroupKFold", self.full_code)
+        self.assertIn("group_to_split", self.full_code)
+        self.assertIn("max_splits_per_group == 1", self.full_code)
         self.assertIn("resize_with_pad", self.full_code)
         self.assertIn("label_smoothing", self.full_code)
         self.assertIn("RandomTranslation", self.full_code)
@@ -136,6 +137,19 @@ class TestColabNotebook(unittest.TestCase):
         # Ensure Keras Lambda layer is never used inside saved models
         self.assertNotIn("layers.Lambda", self.full_code)
         self.assertNotIn("keras.layers.Lambda", self.full_code)
+
+        # Regression guard: IDX_PATTERN in notebook must parse '(1362)' -> 1362
+        import re as _re
+
+        match_line = [
+            line for line in self.full_code.splitlines() if "IDX_PATTERN =" in line
+        ]
+        self.assertEqual(len(match_line), 1)
+        ns: dict = {"re": _re}
+        exec(match_line[0], ns)
+        m = ns["IDX_PATTERN"].search("Tumor- (1362).jpg")
+        self.assertIsNotNone(m)
+        self.assertEqual(int(m.group(1)), 1362)
 
 
 if __name__ == "__main__":
