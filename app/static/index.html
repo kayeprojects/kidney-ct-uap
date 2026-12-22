@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F5F7FA" />
+  <meta name="description" content="Dasbor klasifikasi citra CT scan ginjal berbasis MobileNetV2, ResNet50, dan Explainable AI Grad-CAM." />
+  <title>KidneyCT Lab — Klasifikasi CT Ginjal &amp; Grad-CAM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#F5F7FA',
+            ink: '#0F172A',
+            muted: '#475569',
+            cobalt: {
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              600: '#1D4ED8',
+              700: '#0F4C81',
+              800: '#0B3A63',
+            },
+            ctstage: '#0B0E14',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --canvas: #F5F7FA;
+      --surface: #FFFFFF;
+      --hairline: #E2E8F0;
+      --hairline-strong: #CBD5E1;
+      --ink: #0F172A;
+      --muted: #475569;
+      --accent: #0F4C81;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    html {
+      color-scheme: light;
+      background-color: var(--canvas);
+      color: var(--ink);
+      -webkit-tap-highlight-color: rgba(15, 76, 129, 0.12);
+    }
+
+    @media (pointer: fine) {
+      html {
+        overscroll-behavior: none;
+      }
+    }
+
+    body {
+      background-color: var(--canvas);
+      color: var(--ink);
+      font-feature-settings: "cv02", "cv03", "cv04";
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bento-tile {
+      background-color: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .bento-interactive {
+      transition: transform 180ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
+      touch-action: manipulation;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .bento-interactive:hover:not(:disabled) {
+        border-color: var(--hairline-strong);
+      }
+      .plot-tile:hover {
+        transform: translateY(-2px);
+        border-color: #94A3B8;
+      }
+    }
+
+    .btn-press {
+      transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+      touch-action: manipulation;
+    }
+
+    .btn-press:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .focus-ring:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .heatmap-blend {
+      mix-blend-mode: screen;
+      transition: opacity 90ms ease;
+    }
+
+    .prob-fill {
+      transform-origin: left center;
+      transition: transform 240ms var(--ease-out);
+    }
+
+    /* Native range slider styling */
+    input[type="range"].sci-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      cursor: pointer;
+    }
+
+    input[type="range"].sci-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0F4C81;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      transition: transform 140ms var(--ease-out);
+    }
+
+    input[type="range"].sci-range::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0F4C81;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    }
+
+    /* Accessible native dialog lightbox */
+    dialog.sci-dialog {
+      max-width: min(960px, calc(100vw - 2rem));
+      width: 100%;
+      border: 1px solid var(--hairline-strong);
+      border-radius: 18px;
+      padding: 0;
+      background: #FFFFFF;
+      color: var(--ink);
+      overscroll-behavior: contain;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+    }
+
+    dialog.sci-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(4px);
+    }
+
+    dialog.sci-dialog[open] {
+      animation: dialogIn 200ms var(--ease-out);
+    }
+
+    @keyframes dialogIn {
+      from {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bento-interactive,
+      .btn-press,
+      .prob-fill,
+      .heatmap-blend {
+        transition: none !important;
+      }
+      dialog.sci-dialog[open] {
+        animation: none !important;
+      }
+      .plot-tile:hover,
+      .btn-press:active {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased flex flex-col overflow-x-hidden">
+  <!-- Skip Link -->
+  <a
+    href="#main-content"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-cobalt-700 focus:text-white focus:text-sm focus:font-medium"
+  >
+    Loncat ke konten utama
+  </a>
+
+  <!-- Top Instrument Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/90 bg-white/90 backdrop-blur-md">
+    <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-cobalt-700 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h10" />
+            <circle cx="18" cy="17" r="2.2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-ink truncate" translate="no">
+            KidneyCT Lab
+          </h1>
+          <p class="text-xs text-muted truncate">
+            Klasifikasi CT Ginjal &amp; <span translate="no">Grad-CAM</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Segmented View Switcher -->
+      <div
+        role="tablist"
+        aria-label="Tampilan dasbor"
+        class="flex items-center bg-slate-100 border border-slate-200/90 rounded-xl p-1 shrink-0"
+      >
+        <button
+          id="tab-inference"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-inference"
+          class="btn-press focus-ring cursor-pointer min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white text-ink shadow-xs border border-slate-200/80"
+        >
+          Inferensi CT
+        </button>
+        <button
+          id="tab-benchmark"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-benchmark"
+          class="btn-press focus-ring cursor-pointer min-h-[36px] px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-muted hover:text-ink border border-transparent"
+        >
+          Evaluasi &amp; Grafik
+        </button>
+      </div>
+
+      <!-- Live System Health Pill -->
+      <div
+        id="health-pill"
+        aria-live="polite"
+        class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-50 border border-slate-200 text-muted shrink-0"
+      >
+        <span id="health-dot" class="w-2 h-2 rounded-full bg-slate-400" aria-hidden="true"></span>
+        <span id="health-text">Memeriksa API…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="main-content" class="flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+    <!-- Degraded Model Status Banner -->
+    <div
+      id="degraded-banner"
+      role="status"
+      aria-live="polite"
+      class="hidden rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-sm text-amber-950"
+    >
+      <div class="flex items-start gap-3">
+        <svg class="w-5 h-5 text-amber-700 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        </svg>
+        <div class="min-w-0">
+          <p class="font-semibold text-amber-950">Bobot model belum termuat</p>
+          <p id="degraded-detail" class="text-xs text-amber-900/90 mt-0.5 leading-relaxed">
+            Jalankan notebook Colab lalu ekstrak <code class="font-mono" translate="no">kidney_ct_artifacts.zip</code> ke direktori proyek agar <code class="font-mono" translate="no">models/*.keras</code> tersedia.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: BENTO INFERENSI CT ==================== -->
+    <section
+      id="panel-inference"
+      role="tabpanel"
+      aria-labelledby="tab-inference"
+      class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start"
+    >
+      <!-- BENTO TILE A: Input Citra CT & Preset Sampel -->
+      <div class="lg:col-span-4 bento-tile p-5 space-y-5">
+        <div class="flex items-baseline justify-between gap-2">
+          <h2 class="text-base font-semibold text-ink tracking-tight">Citra CT Masukan</h2>
+          <span class="text-xs font-mono text-muted">JPG/PNG · ≤10&nbsp;MB</span>
+        </div>
+
+        <!-- Upload Dropzone (semantic button for keyboard + screen readers) -->
+        <div>
+          <input id="file-input" name="ct_image" type="file" accept="image/jpeg,image/png,image/bmp" class="sr-only" />
+          <button
+            id="dropzone"
+            type="button"
+            class="bento-interactive focus-ring cursor-pointer w-full rounded-xl border border-dashed border-slate-300 bg-slate-50/80 hover:bg-slate-50 p-4 text-center"
+          >
+            <span id="preview-empty" class="block py-4 space-y-2.5">
+              <span class="w-11 h-11 mx-auto rounded-xl bg-white border border-slate-200 flex items-center justify-center text-cobalt-700" aria-hidden="true">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1m-4-8-4-4m0 0L8 8m4-4v12" />
+                </svg>
+              </span>
+              <span class="block text-sm font-medium text-ink">Unggah atau seret irisan CT</span>
+              <span class="block text-xs text-muted">Irisan aksial atau koronal abdomen ginjal</span>
+            </span>
+
+            <span id="preview-filled" class="hidden block space-y-2.5">
+              <span class="block rounded-lg overflow-hidden bg-ctstage border border-slate-200 aspect-[4/3] flex items-center justify-center">
+                <img
+                  id="input-preview-img"
+                  src=""
+                  alt="Pratinjau irisan CT yang dipilih"
+                  width="360"
+                  height="270"
+                  class="w-full h-full object-contain"
+                />
+              </span>
+              <span id="selected-label" class="block text-xs font-mono text-cobalt-700 truncate"></span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Preset Sampel Uji -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold text-muted">Sampel uji cepat (data uji)</h3>
+            <span id="samples-count" class="text-[11px] font-mono text-muted tabular-nums"></span>
+          </div>
+          <div id="samples-grid" class="grid grid-cols-2 gap-2">
+            <p class="col-span-2 text-xs text-muted">Memuat sampel uji…</p>
+          </div>
+        </div>
+
+        <!-- Primary Action CTA -->
+        <button
+          id="analyze-btn"
+          type="button"
+          disabled
+          class="btn-press focus-ring cursor-pointer w-full min-h-[44px] py-2.5 px-4 rounded-xl font-semibold text-sm bg-cobalt-700 hover:bg-cobalt-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white flex items-center justify-center gap-2"
+        >
+          <span id="analyze-btn-label">Analisis CT Scan</span>
+        </button>
+
+        <!-- Inline Error Alert -->
+        <div
+          id="predict-error"
+          role="alert"
+          aria-live="polite"
+          class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 leading-relaxed"
+        ></div>
+      </div>
+
+      <!-- BENTO RIGHT STAGE (8 Cols): Consensus + Grad-CAM Control + Dual Comparison -->
+      <div class="lg:col-span-8 space-y-4">
+        <!-- Top Sub-Bento Strip -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <!-- BENTO TILE B1: Ringkasan Konsensus / Status -->
+          <div id="consensus-tile" class="md:col-span-7 bento-tile p-4 flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="consensus-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-muted border border-slate-200">
+                Menunggu citra
+              </span>
+              <span id="result-meta" class="text-xs font-mono text-muted tabular-nums truncate">
+                2 arsitektur aktif
+              </span>
+            </div>
+            <div>
+              <h2 id="consensus-title" class="text-base font-semibold text-ink tracking-tight text-balance">
+                Siap membandingkan <span translate="no">MobileNetV2</span> &amp; <span translate="no">ResNet50</span>
+              </h2>
+              <p id="consensus-subtitle" class="text-xs text-muted mt-1 leading-relaxed">
+                Pilih salah satu sampel uji di sebelah kiri atau unggah citra CT untuk melihat probabilitas 4 kelas dan fokus <span translate="no">Grad-CAM</span> berdampingan.
+              </p>
+            </div>
+          </div>
+
+          <!-- BENTO TILE B2: Kalibrasi Opasitas Grad-CAM -->
+          <div class="md:col-span-5 bento-tile p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <label for="opacity-slider" class="text-xs font-semibold text-ink">
+                Opasitas <span translate="no">Grad-CAM</span>
+              </label>
+              <span id="opacity-value" class="text-xs font-mono font-semibold text-cobalt-700 tabular-nums">45%</span>
+            </div>
+
+            <input
+              id="opacity-slider"
+              name="gradcam_opacity"
+              type="range"
+              min="0"
+              max="85"
+              value="45"
+              class="sci-range focus-ring w-full"
+            />
+
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1" role="group" aria-label="Preset opasitas Grad-CAM">
+                <button type="button" data-opacity-preset="0" class="opacity-preset btn-press focus-ring cursor-pointer px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 bg-slate-50 text-muted hover:text-ink">
+                  Asli
+                </button>
+                <button type="button" data-opacity-preset="45" class="opacity-preset btn-press focus-ring cursor-pointer px-2 py-1 rounded-md text-[11px] font-medium border border-cobalt-700 bg-cobalt-50 text-cobalt-700">
+                  45%
+                </button>
+                <button type="button" data-opacity-preset="75" class="opacity-preset btn-press focus-ring cursor-pointer px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 bg-slate-50 text-muted hover:text-ink">
+                  75%
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px] text-muted shrink-0">
+                <span>Rendah</span>
+                <span class="inline-block w-14 h-2 rounded-full bg-gradient-to-r from-blue-600 via-emerald-400 via-yellow-400 to-red-600" aria-hidden="true"></span>
+                <span>Tinggi</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty Stage Before First Inference -->
+        <div id="results-empty" class="bento-tile p-8 sm:p-10 text-center space-y-4">
+          <div class="grid grid-cols-2 gap-3 max-w-sm mx-auto" aria-hidden="true">
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+              <div class="text-xs font-mono font-semibold text-ink" translate="no">MobileNetV2</div>
+              <div class="text-[11px] text-muted">Ringan · 2,59 jt param</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+              <div class="text-xs font-mono font-semibold text-ink" translate="no">ResNet50</div>
+              <div class="text-[11px] text-muted">Akurat · 24,12 jt param</div>
+            </div>
+          </div>
+          <div class="space-y-1 max-w-md mx-auto">
+            <h3 class="text-sm font-semibold text-ink">Area Inspeksi Diagnostik Berdampingan</h3>
+            <p class="text-xs text-muted leading-relaxed">
+              Setiap kartu akan menampilkan citra CT pada ruang gelap berpresisi tinggi, lapisan <span translate="no">Grad-CAM</span> interaktif, waktu inferensi, serta distribusi probabilitas <span translate="no">Cyst</span>, <span translate="no">Normal</span>, <span translate="no">Stone</span>, dan <span translate="no">Tumor</span>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Populated Dual Model Bento Cards -->
+        <div id="model-cards" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BENTO EVALUASI & GRAFIK ==================== -->
+    <section
+      id="panel-benchmark"
+      role="tabpanel"
+      aria-labelledby="tab-benchmark"
+      class="hidden space-y-4"
+    >
+      <!-- Empty Fallback if metrics.json missing -->
+      <div id="metrics-empty" class="hidden bento-tile p-8 text-center space-y-2">
+        <h2 class="text-base font-semibold text-ink">Metrik evaluasi belum tersedia</h2>
+        <p id="metrics-empty-msg" class="text-xs text-muted max-w-lg mx-auto leading-relaxed"></p>
+      </div>
+
+      <!-- Populated Benchmark Bento -->
+      <div id="metrics-body" class="hidden space-y-4">
+        <!-- Row 1: Asymmetric Bento KPI Row (12 cols = 5 + 3 + 4) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Highlight Winner Bento -->
+          <div id="kpi-winner" class="lg:col-span-5 bento-tile p-5 flex flex-col justify-between gap-4"></div>
+
+          <!-- Dataset Hygiene Bento -->
+          <div id="kpi-dataset" class="lg:col-span-3 bento-tile p-5 flex flex-col justify-between gap-3"></div>
+
+          <!-- Split & Slice-Level Methodological Note Bento -->
+          <div class="lg:col-span-4 bento-tile p-5 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-xs font-semibold text-ink">Pembagian Data &amp; Catatan Metodologis</h2>
+              <span id="kpi-split-pill" class="text-[11px] font-mono text-cobalt-700 bg-cobalt-50 border border-cobalt-100 px-2 py-0.5 rounded-md tabular-nums"></span>
+            </div>
+            <p id="slice-note" class="text-xs text-muted leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- Row 2: Comparison Tables Bento -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Overall Performance Table -->
+          <div class="xl:col-span-7 bento-tile overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-ink">Perbandingan Performa &amp; Efisiensi Data Uji</h2>
+              <span class="text-xs text-muted">Bobot kelas seimbang · Stratifikasi 70/15/15</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="bg-slate-50 text-muted text-xs border-b border-slate-200">
+                  <tr>
+                    <th scope="col" class="px-4 py-2.5 font-semibold">Model</th>
+                    <th scope="col" class="px-3 py-2.5 font-semibold text-right">Akurasi</th>
+                    <th scope="col" class="px-3 py-2.5 font-semibold text-right">Macro-F1</th>
+                    <th scope="col" class="px-3 py-2.5 font-semibold text-right">Recall</th>
+                    <th scope="col" class="px-3 py-2.5 font-semibold text-right">ROC-AUC</th>
+                    <th scope="col" class="px-3 py-2.5 font-semibold text-right">Ukuran</th>
+                    <th scope="col" class="px-4 py-2.5 font-semibold text-right">Latensi</th>
+                  </tr>
+                </thead>
+                <tbody id="summary-table-body" class="divide-y divide-slate-100 font-mono tabular-nums text-ink"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Per-Class Breakdown Table -->
+          <div class="xl:col-span-5 bento-tile overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-ink">Recall &amp; F1 Per Kelas</h2>
+              <span class="text-xs font-mono text-muted">n = 1.790 uji</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="bg-slate-50 text-muted text-xs border-b border-slate-200">
+                  <tr>
+                    <th scope="col" class="px-4 py-2.5 font-semibold">Kelas</th>
+                    <th scope="col" class="px-2.5 py-2.5 font-semibold text-right">Data</th>
+                    <th scope="col" class="px-2.5 py-2.5 font-semibold text-right" translate="no">Mob. F1</th>
+                    <th scope="col" class="px-2.5 py-2.5 font-semibold text-right" translate="no">Res. Recall</th>
+                    <th scope="col" class="px-4 py-2.5 font-semibold text-right" translate="no">Res. F1</th>
+                  </tr>
+                </thead>
+                <tbody id="per-class-table-body" class="divide-y divide-slate-100 font-mono tabular-nums text-ink"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: 7-Plot Asymmetric Bento Mosaic (6-col desktop grid = zero orphan tiles) -->
+      <div id="plots-section" class="hidden space-y-3">
+        <div class="flex items-baseline justify-between gap-2">
+          <h2 class="text-sm font-semibold text-ink">Galeri Artefak Evaluasi &amp; Explainability</h2>
+          <span class="text-xs text-muted">Klik gambar untuk memperbesar</span>
+        </div>
+        <div id="plots-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Accessible Native Dialog Lightbox -->
+  <dialog id="lightbox" class="sci-dialog" aria-labelledby="lightbox-title">
+    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
+      <h3 id="lightbox-title" class="text-sm font-semibold text-ink truncate"></h3>
+      <button
+        id="lightbox-close"
+        type="button"
+        aria-label="Tutup pratinjau grafik"
+        class="btn-press focus-ring cursor-pointer min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-ink shrink-0"
+      >
+        Tutup (Esc)
+      </button>
+    </div>
+    <div class="p-4 bg-slate-50">
+      <img
+        id="lightbox-img"
+        src=""
+        alt="Tampilan grafik evaluasi diperbesar"
+        class="w-full max-h-[76vh] object-contain rounded-lg bg-white border border-slate-200"
+      />
+    </div>
+  </dialog>
+
+  <!-- Minimal Scientific Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-auto">
+    <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-muted">
+      <p>
+        <strong class="font-semibold text-ink">Penyangkalan:</strong> Prototipe edukasi UAP Machine Learning (UMM · Kelas C #10). Bukan untuk diagnosis klinis.
+      </p>
+      <p class="font-mono text-[11px] text-slate-500" translate="no">
+        CT Kidney Dataset · MobileNetV2 &amp; ResNet50
+      </p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

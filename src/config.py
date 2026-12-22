@@ -8,23 +8,23 @@ CLASS_NAMES: tuple[str, ...] = ("Cyst", "Normal", "Stone", "Tumor")
 CLASS_DESCRIPTIONS: dict[str, dict[str, str]] = {
     "Cyst": {
         "label_id": "Kista Ginjal",
-        "visual_cue": "Round, well-circumscribed fluid-filled hypodense sac.",
-        "clinical_note": "Commonly benign; requires radiological confirmation for complex septations.",
+        "visual_cue": "Kantung berisi cairan hipodens berbentuk bulat dengan batas tegas.",
+        "clinical_note": "Umumnya jinak; tetap memerlukan konfirmasi radiologis bila terdapat septasi kompleks.",
     },
     "Normal": {
         "label_id": "Ginjal Normal",
-        "visual_cue": "Uniform renal parenchyma without focal masses or calculi.",
-        "clinical_note": "No overt cystic, stone, or neoplastic lesion detected in slice.",
+        "visual_cue": "Parenkim ginjal tampak seragam tanpa massa fokal maupun kalkuli.",
+        "clinical_note": "Tidak terdeteksi lesi kistik, batu ginjal, maupun massa neoplastik pada irisan ini.",
     },
     "Stone": {
         "label_id": "Batu Ginjal (Nefrolitiasis)",
-        "visual_cue": "Sharp, high-attenuation (bright) focus within the renal collecting system.",
-        "clinical_note": "High clinical recall is critical to prevent urinary obstruction.",
+        "visual_cue": "Fokus hiperdens (terang tajam) di dalam sistem pengumpul ginjal.",
+        "clinical_note": "Sensitivitas (recall) tinggi penting untuk mencegah obstruksi saluran kemih.",
     },
     "Tumor": {
         "label_id": "Tumor Ginjal",
-        "visual_cue": "Irregular, heterogeneous soft-tissue mass distorting renal contour.",
-        "clinical_note": "Highest false-negative risk; educational prototype only — not for diagnosis.",
+        "visual_cue": "Massa jaringan lunak heterogen tidak beraturan yang mengubah kontur ginjal.",
+        "clinical_note": "Risiko false-negative paling kritis; prototipe edukasi semata — bukan diagnosis klinis.",
     },
 }
 
@@ -50,6 +50,6 @@ MODEL_SPECS: dict[str, dict[str, str]] = {
 }
 
 EDUCATIONAL_DISCLAIMER: str = (
-    "Educational ML prototype for UAP Machine Learning (Class C #10). "
-    "Predictions and Grad-CAM overlays are not medical advice or clinical diagnosis."
+    "Prototipe edukasi UAP Machine Learning (Kelas C #10). "
+    "Prediksi dan peta panas Grad-CAM bukan merupakan saran medis maupun diagnosis klinis."
 )
