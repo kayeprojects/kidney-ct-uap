@@ -85,6 +85,15 @@ class TestValidationAndPreprocessing(unittest.TestCase):
         with self.assertRaises(ValueError):
             preprocess_for_model(Image.new("RGB", (32, 32)), "unknown_backbone")
 
+    def test_preprocess_letterbox_preserves_aspect_ratio(self) -> None:
+        # Wide 400x200 white image -> centered 224x112 white band with black bars top/bottom
+        wide_white = Image.new("RGB", (400, 200), color=(255, 255, 255))
+        arr = preprocess_for_model(wide_white, "mobilenet_v2")
+        self.assertEqual(arr.shape, (1, 224, 224, 3))
+        # Top row is black letterbox padding (-1.0), center pixel is white (+1.0)
+        self.assertAlmostEqual(float(arr[0, 0, 112, 0]), -1.0, places=5)
+        self.assertAlmostEqual(float(arr[0, 112, 112, 0]), 1.0, places=5)
+
 
 class TestKidneyInferenceService(unittest.TestCase):
     def test_degraded_when_weights_missing(self) -> None:

@@ -390,7 +390,12 @@ def render_model_bento_card(
         blended = (
             display_image
             if alpha <= 0.001
-            else overlay_gradcam(display_image, model_data["heatmap"], alpha=alpha)
+            else overlay_gradcam(
+                display_image,
+                model_data["heatmap"],
+                alpha=alpha,
+                unpad_from_square=True,
+            )
         )
         st.image(
             blended,

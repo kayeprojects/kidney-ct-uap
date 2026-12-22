@@ -124,6 +124,10 @@ class TestColabNotebook(unittest.TestCase):
         self.assertIn("safe_mode=True", self.full_code)
         self.assertIn("BatchNormalization", self.full_code)
         self.assertIn("compute_class_weight", self.full_code)
+        self.assertIn("StratifiedGroupKFold", self.full_code)
+        self.assertIn("resize_with_pad", self.full_code)
+        self.assertIn("label_smoothing", self.full_code)
+        self.assertIn("RandomTranslation", self.full_code)
         self.assertIn("out_relu", self.full_code)
         self.assertIn("conv5_block3_out", self.full_code)
         for cls_name in CLASS_NAMES:

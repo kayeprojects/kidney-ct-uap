@@ -23,10 +23,11 @@ Skrining visual dini terhadap kelainan ginjal pada citra CT scan abdomen (kista,
   - `Tumor` (Tumor): 2.283 (19,1%)
   - `Stone` (Batu Ginjal): 1.360 (11,4%)
 - **Pembagian Terstratifikasi (`seed=42`):** `8.350` Latih/Train (70%) · `1.789` Validasi/Val (15%) · `1.790` Uji/Test (15%).
-- **Integritas Data & Catatan Metodologis:**
-  - Duplikat eksak MD5 (`517` irisan) dihapus **sebelum** *splitting* untuk mencegah kebocoran data (*data leakage*) dari citra identik.
-  - Untuk menangani ketidakseimbangan kelas sebesar `3,68:1` (`Normal` vs. `Stone`), proses pelatihan menggunakan `class_weight='balanced'` dan evaluasi memprioritaskan **Macro-F1**, **Recall per kelas** (khususnya `Tumor` dan `Stone`), serta **Macro ROC-AUC (OvR)**.
-  - **Keterbatasan Korelasi Tingkat Irisan (*Slice-Level*):** Karena dataset sumber tidak menyertakan ID pasien, irisan CT yang berdekatan dari sesi pemindaian pasien yang sama berpotensi berada di *split* berbeda; oleh karena itu, akurasi uji diinterpretasikan sebagai generalisasi tingkat irisan, bukan akurasi klinis ketat pada pasien yang sepenuhnya belum pernah dilihat.
+- **Integritas Data & Audit Kebocoran Sesi (*Leakage Audit*):**
+  - Duplikat eksak MD5 (`517` irisan) dihapus **sebelum** *splitting*.
+  - **Temuan Kebocoran pada Split Acak Awal:** Audit forensik terhadap `split_manifest.csv` menemukan bahwa `4.594` citra non-`512×512` (irisan koronal) tersusun berurutan per blok sesi pasien (pasangan blok aksial `512×512` + blok koronal non-`512`). Pada *random split* per irisan, **100% (`679/679`)** citra uji non-`512` memiliki pasangan resolusi identik di data latih — menyebabkan angka evaluasi awal (`96,15%` / `98,21%`) **terlalu optimistis (*leakage-inflated*)**.
+  - **Perbaikan v2 pada Notebook (`01_train_evaluate_kidney_ct.ipynb`):** Menerapkan rekonstruksi grup sesi pasien (`StratifiedGroupKFold`, **0% kebocoran grup sesi & 0 kebocoran resolusi non-512**), prapemrosesan *letterbox* (`resize_with_pad`) untuk memutus *shortcut* rasio aspek, augmentasi *on-the-fly* anti-shortcut (translasi, zoom, rotasi, kecerahan, kontras — tanpa *vertical flip*), serta `label_smoothing=0.05`.
+  - Untuk menangani ketidakseimbangan kelas `3,68:1` (`Normal` vs. `Stone`), pelatihan tetap memakai `class_weight='balanced'` dan evaluasi memprioritaskan **Macro-F1**, **Recall per kelas**, dan **Macro ROC-AUC (OvR)**.
 
 ---
 
@@ -83,13 +84,13 @@ Kedua model menggunakan *classification head* yang identik (`GlobalAveragePoolin
 | Tahap 2 (*Fine-Tuning*) | 30 lapisan teratas non-`BatchNormalization` dibuka, `Adam(1e-5)`, maks. 12 *epoch*, `ReduceLROnPlateau` | Sama |
 | Format Ekspor | `.keras` (`include_optimizer=False`) | `.keras` (`include_optimizer=False`) |
 
-**Augmentasi Khusus Data Latih:** Perturbasi ringan yang valid secara anatomi (`RandomFlip("horizontal")`, `RandomRotation(0.05)`, `RandomZoom(0.08)`, `RandomContrast(0.10)`). *Vertical flip* sengaja tidak digunakan karena tidak valid secara anatomi pada CT scan aksial.
+**Prapemrosesan & Augmentasi Anti-Shortcut (v2):** Input diubah ukurannya menggunakan *letterbox* (`resize_with_pad`) agar proporsi anatomi irisan koronal tidak terdistorsi. Augmentasi *on-the-fly* khusus data latih meliputi `RandomFlip("horizontal")`, `RandomTranslation(±8%)`, `RandomZoom(±12%)`, `RandomRotation(±6%)`, `RandomBrightness(±12%)`, dan `RandomContrast(±15%)` dengan `label_smoothing=0.05`. *Vertical flip* tetap ditiadakan karena tidak valid secara anatomi.
 
 ---
 
 ## 4. Hasil dan Analisis
 
-Dievaluasi pada *split* uji terstratifikasi (*held-out test set*, `n = 1.790` irisan CT unik; sumber: [`artifacts/metrics.json`](artifacts/metrics.json)):
+> **Catatan Transparansi Evaluasi:** Tabel di bawah ini merupakan hasil **Eksperimen v1 (*Random Slice Split*, `n = 1.790`)** yang terbukti mengandung kebocoran sesi pasien (679/679 citra uji non-`512` berbagi sesi resolusi dengan data latih) sehingga **tidak boleh diklaim sebagai akurasi klinis pada pasien baru**. Jalankan ulang [`notebooks/01_train_evaluate_kidney_ct.ipynb`](notebooks/01_train_evaluate_kidney_ct.ipynb) (v2 — *Patient-Proxy Grouped Split*, 0 kebocoran sesi) di Colab GPU untuk mengganti bobot & memperbarui perbandingan **v1 (Bocor) vs. v2 (Jujur)**.
 
 ### Perbandingan Performa & Efisiensi Keseluruhan
 

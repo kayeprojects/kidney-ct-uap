@@ -28,6 +28,7 @@ from src.gradcam_utils import (
     normalize_heatmap,
     overlay_gradcam,
     render_heatmap_image,
+    resize_with_pad_pil,
 )
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB upload cap
@@ -63,13 +64,11 @@ def validate_image_bytes(data: bytes) -> Image.Image:
 
 
 def preprocess_for_model(image: Image.Image, preprocess_mode: str) -> np.ndarray:
-    """Resize RGB image to (224, 224) and apply exact Keras backbone preprocessing.
+    """Aspect-ratio-preserving resize+pad to (224, 224) and exact Keras preprocessing.
 
     Returns a float32 batch tensor of shape (1, 224, 224, 3).
     """
-    resized = image.convert("RGB").resize(
-        IMAGE_SIZE, resample=Image.Resampling.BILINEAR
-    )
+    resized = resize_with_pad_pil(image, IMAGE_SIZE)
     arr = np.asarray(resized, dtype=np.float32)
 
     if preprocess_mode == "mobilenet_v2":
@@ -225,8 +224,12 @@ class KidneyInferenceService:
             pred_class = CLASS_NAMES[pred_idx]
             confidence = round(float(probs[pred_idx]), 4)
 
-            overlay_img = overlay_gradcam(display_image, raw.heatmap, alpha=alpha)
-            heatmap_only_img = render_heatmap_image(raw.heatmap, display_image.size)
+            overlay_img = overlay_gradcam(
+                display_image, raw.heatmap, alpha=alpha, unpad_from_square=True
+            )
+            heatmap_only_img = render_heatmap_image(
+                raw.heatmap, display_image.size, unpad_from_square=True
+            )
 
             results[model_key] = {
                 "display_name": spec["display_name"],
