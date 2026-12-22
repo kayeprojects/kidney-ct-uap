@@ -17,3 +17,6 @@ data/
 models/*.keras
 models/*.h5
 *.zip
+
+# Internal planning, specs, and personal oral-defense notes (keep local only)
+docs/

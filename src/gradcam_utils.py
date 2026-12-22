@@ -34,6 +34,25 @@ def normalize_heatmap(heatmap: np.ndarray) -> np.ndarray:
     return ((arr - min_val) / denom).astype(np.float32)
 
 
+def render_heatmap_image(
+    heatmap: np.ndarray,
+    size: tuple[int, int],
+    colormap: str = "jet",
+) -> Image.Image:
+    """Colorize a 2D heatmap with matplotlib and resize to (width, height) RGB PIL image."""
+    norm = normalize_heatmap(heatmap)
+    if norm.ndim != 2:
+        raise ValueError(f"Expected 2D heatmap, got shape {norm.shape}")
+
+    cmap = matplotlib.colormaps.get_cmap(colormap)
+    colored_rgba = cmap(norm)
+    colored_rgb = np.uint8(np.clip(colored_rgba[:, :, :3] * 255.0, 0, 255))
+    return Image.fromarray(colored_rgb, mode="RGB").resize(
+        size,
+        resample=Image.Resampling.BILINEAR,
+    )
+
+
 def overlay_gradcam(
     image: Image.Image,
     heatmap: np.ndarray,
@@ -45,18 +64,7 @@ def overlay_gradcam(
         raise ValueError(f"alpha must be within [0.0, 1.0], got {alpha}")
 
     rgb_image = image.convert("RGB")
-    norm = normalize_heatmap(heatmap)
-    if norm.ndim != 2:
-        raise ValueError(f"Expected 2D heatmap, got shape {norm.shape}")
-
-    cmap = matplotlib.colormaps.get_cmap(colormap)
-    colored_rgba = cmap(norm)
-    colored_rgb = np.uint8(np.clip(colored_rgba[:, :, :3] * 255.0, 0, 255))
-
-    heatmap_pil = Image.fromarray(colored_rgb, mode="RGB").resize(
-        rgb_image.size,
-        resample=Image.Resampling.BILINEAR,
-    )
+    heatmap_pil = render_heatmap_image(heatmap, rgb_image.size, colormap=colormap)
 
     base_arr = np.asarray(rgb_image, dtype=np.float32)
     heat_arr = np.asarray(heatmap_pil, dtype=np.float32)
