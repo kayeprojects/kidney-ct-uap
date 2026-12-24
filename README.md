@@ -1,47 +1,151 @@
-# Klasifikasi Citra CT Scan Ginjal (Normal, Kista, Tumor, Batu) dengan Grad-CAM XAI
+<div align="center">
 
-> **Proyek Ujian Akhir Praktikum (UAP Machine Learning 2026 — Kelas C, Kesehatan #10)**  
-> **Judul:** *Sistem Klasifikasi Kondisi Ginjal pada Citra CT Scan (Normal, Kista, Tumor, Batu) Berbasis Web Menggunakan MobileNetV2 dan ResNet50 dengan Explainable AI (Grad-CAM)*  
-> **Penyangkalan (*Disclaimer*):** Prototipe *deep learning* untuk keperluan edukasi semata — prediksi dan peta panas Grad-CAM bukan merupakan saran medis maupun diagnosis klinis.
+# KidneyCT Lab — Klasifikasi Citra CT Scan Ginjal & Explainable AI (Grad-CAM)
 
----
+**Sistem Klasifikasi Kondisi Ginjal pada Citra CT Scan (`Cyst`, `Normal`, `Stone`, `Tumor`) Berbasis Web Menggunakan `MobileNetV2` dan `ResNet50` dengan Explainable AI (`Grad-CAM`) serta Audit Kebocoran Data (*Patient-Grouped Split*)**
 
-## 1. Deskripsi Proyek
+*Proyek Ujian Akhir Praktikum (UAP) Machine Learning 2026 — Kelas C (Kesehatan #10) · Universitas Muhammadiyah Malang*
 
-### Latar Belakang & Tujuan
-Skrining visual dini terhadap kelainan ginjal pada citra CT scan abdomen (kista, batu ginjal, dan tumor ginjal) memerlukan ketelitian tinggi terhadap perubahan atenuasi dan kontur jaringan. Proyek ini membangun **aplikasi web berbasis *deep learning*** yang:
-1. Mengklasifikasikan irisan (*slice*) CT scan ginjal ke dalam **4 kelas** (`Cyst`, `Normal`, `Stone`, `Tumor`).
-2. Membandingkan dua arsitektur konvolusional yang berbeda (**MobileNetV2** vs. **ResNet50**) pada pembagian data (*split*) terstratifikasi yang identik, pembobotan kelas seimbang (*balanced class weights*), serta mengukur latensi inferensi.
-3. Menyediakan visualisasi **Explainable AI (Grad-CAM)** secara *real-time* lengkap dengan penggeser opasitas interaktif agar pengguna dapat memeriksa area anatomi mana yang paling memengaruhi prediksi masing-masing model.
+[![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-1C1C1C?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.22%20%7C%20Keras%203.15-FF4B00?style=flat-square&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
+[![Streamlit](https://img.shields.io/badge/UI-Streamlit%20%2B%20FastAPI-0F4C81?style=flat-square&logo=streamlit&logoColor=white)](streamlit_app.py)
+[![Evaluation](https://img.shields.io/badge/Split-Patient--Grouped%200%25%20Leakage-16A34A?style=flat-square)](#3-audit-kebocoran-data--perbandingan-v1-vs-v2)
+[![Dataset](https://img.shields.io/badge/Dataset-CT%20Kidney%2012.446%20Slices-20BEFF?style=flat-square&logo=kaggle&logoColor=white)](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone)
 
-### Dataset
-- **Sumber:** [CT Kidney Dataset: Normal-Cyst-Tumor and Stone (Kaggle — `nazmul0087`)](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone)
-- **Skala Mentah:** `12.446` citra CT scan aksial & koronal dalam `4` kelas (melampaui batas minimum 5.000 citra / 3 kelas tanpa perlu penambahan data sintetis).
-- **Skala Bersih Pasca-Deduplikasi MD5:** `11.929` irisan CT unik (`517` duplikat eksak berbasis hash MD5 dihapus sebelum pembagian data):
-  - `Normal` (Ginjal Normal): 5.002 (41,9%)
-  - `Cyst` (Kista): 3.284 (27,5%)
-  - `Tumor` (Tumor): 2.283 (19,1%)
-  - `Stone` (Batu Ginjal): 1.360 (11,4%)
-- **Pembagian Terstratifikasi (`seed=42`):** `8.350` Latih/Train (70%) · `1.789` Validasi/Val (15%) · `1.790` Uji/Test (15%).
-- **Integritas Data & Audit Kebocoran Sesi (*Leakage Audit*):**
-  - Duplikat eksak MD5 (`517` irisan) dihapus **sebelum** *splitting*.
-  - **Temuan Kebocoran pada Split Acak Awal:** Audit forensik terhadap `split_manifest.csv` menemukan bahwa `4.594` citra non-`512×512` (irisan koronal) tersusun berurutan per blok sesi pasien (pasangan blok aksial `512×512` + blok koronal non-`512`). Pada *random split* per irisan, **100% (`679/679`)** citra uji non-`512` memiliki pasangan resolusi identik di data latih — menyebabkan angka evaluasi awal (`96,15%` / `98,21%`) **terlalu optimistis (*leakage-inflated*)**.
-  - **Perbaikan v2 pada Notebook (`01_train_evaluate_kidney_ct.ipynb`):** Menerapkan rekonstruksi grup sesi pasien (`StratifiedGroupKFold`, **0% kebocoran grup sesi & 0 kebocoran resolusi non-512**), prapemrosesan *letterbox* (`resize_with_pad`) untuk memutus *shortcut* rasio aspek, augmentasi *on-the-fly* anti-shortcut (translasi, zoom, rotasi, kecerahan, kontras — tanpa *vertical flip*), serta `label_smoothing=0.05`.
-  - Untuk menangani ketidakseimbangan kelas `3,68:1` (`Normal` vs. `Stone`), pelatihan tetap memakai `class_weight='balanced'` dan evaluasi memprioritaskan **Macro-F1**, **Recall per kelas**, dan **Macro ROC-AUC (OvR)**.
+[Repositori GitHub](https://github.com/kayeprojects/kidney-ct-uap) · [Notebook Pelatihan Colab](notebooks/01_train_evaluate_kidney_ct.ipynb) · [Dataset Kaggle](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone) · [Catatan Ujian Lisan](docs/oral_defense_notes.md) · [Live Demo & HF Model Hub](#7-tautan-live-demo--model-hub)
+
+</div>
+
+> **Penyangkalan (*Disclaimer*):** Aplikasi ini adalah prototipe edukasi *deep learning* untuk keperluan praktikum/akademik. Prediksi model dan visualisasi Grad-CAM **bukan merupakan saran medis maupun diagnosis klinis**.
 
 ---
 
-## 2. Langkah Instalasi & Penggunaan
+## Daftar Isi
 
-### A. Pelatihan & Ekspor Artefak (Google Colab GPU)
-1. Unggah [`notebooks/01_train_evaluate_kidney_ct.ipynb`](notebooks/01_train_evaluate_kidney_ct.ipynb) ke Google Colab menggunakan **runtime GPU**.
-2. Jalankan seluruh sel. *Notebook* akan mengunduh dataset via `kagglehub`, melatih kedua model, melakukan evaluasi & Grad-CAM, lalu mengemas hasilnya ke `kidney_ct_artifacts.zip`.
-3. Ekstrak `kidney_ct_artifacts.zip` ke direktori akar (*root*) repositori sehingga berkas berikut terisi:
-   - `models/mobilenetv2_kidney_ct.keras` dan `models/resnet50_kidney_ct.keras`
-   - `artifacts/metrics.json` dan `artifacts/plots/01_*.png` … `07_*.png`
-   - `app/static/samples/{cyst,normal,stone,tumor}_sample.jpg`
+1. [Deskripsi Proyek & Fitur Utama](#1-deskripsi-proyek--fitur-utama)
+2. [Dataset & Galeri Sampel CT Uji](#2-dataset--galeri-sampel-ct-uji)
+3. [Audit Kebocoran Data & Perbandingan v1 vs v2](#3-audit-kebocoran-data--perbandingan-v1-vs-v2)
+4. [Arsitektur Model & Pipeline Anti-Shortcut](#4-arsitektur-model--pipeline-anti-shortcut)
+5. [Hasil Evaluasi & Galeri Visual Lengkap](#5-hasil-evaluasi--galeri-visual-lengkap)
+6. [Langkah Instalasi & Penggunaan](#6-langkah-instalasi--penggunaan)
+7. [Tautan Live Demo & Model Hub](#7-tautan-live-demo--model-hub)
+8. [Struktur Repositori](#8-struktur-repositori)
 
-### B. Menjalankan Secara Lokal (Python 3.12 / 3.13)
+---
+
+## 1. Deskripsi Proyek & Fitur Utama
+
+Deteksi kelainan ginjal pada citra CT abdomen (kista, batu ginjal, dan tumor) secara visual menuntut ketelitian terhadap perbedaan densitas jaringan. Banyak implementasi klasifikasi CT publik melaporkan akurasi `98–99%` akibat *random slice splitting* yang membocorkan irisan pasien yang sama antara data latih dan uji.
+
+Proyek ini membangun sistem klasifikasi web *end-to-end* yang **transparan secara ilmiah**:
+- **Komparasi Dua Arsitektur CNN:** Membandingkan **MobileNetV2** (ringan, `2,59 Juta` parameter, `23,27 MB`) dan **ResNet50** (residual dalam, `24,12 Juta` parameter, `164,72 MB`) pada *split* dan bobot kelas identik.
+- **Evaluasi Jujur Bebas Kebocoran Sesi (*0% Leakage*):** Merekonstruksi `88` grup sesi pasien (memasangkan blok aksial `512×512` + blok koronal non-`512`) dan menerapkan *per-class deterministic grouped split* agar satu pasien tidak pernah muncul di dua *split*.
+- **Explainable AI (`Grad-CAM`) Interaktif:** Peta panas *real-time* dari lapisan konvolusi akhir (`out_relu` & `conv5_block3_out`) yang terselaraskan kembali terhadap *letterbox padding* (`unpad_from_square=True`) dengan penggeser opasitas `0–85%`.
+- **Dual Web Interface:**
+  - **Streamlit Dashboard** ([`streamlit_app.py`](streamlit_app.py)) bergaya **Industrial Hardware UI** (terinspirasi Teenage Engineering & instrumen laboratorium) dengan pemuatan bobot otomatis dari HuggingFace Model Hub untuk deployment gratis di Streamlit Community Cloud.
+  - **Custom Web FastAPI** ([`app/main.py`](app/main.py) + [`app/static/`](app/static/index.html)) bergaya **Scientific Minimalism + Bento** lengkap dengan REST API (`/api/health`, `/api/samples`, `/api/metrics`, `/api/predict`) dan `Dockerfile`.
+
+---
+
+## 2. Dataset & Galeri Sampel CT Uji
+
+- **Sumber Publik:** [CT Kidney Dataset: Normal-Cyst-Tumor and Stone — Kaggle (`nazmul0087`)](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone)
+- **Skala Dataset:** `12.446` citra mentah → **`517` duplikat eksak MD5 dihapus** → **`11.929` irisan CT bersih unik** (melampaui batas minimum 5.000 citra & 3 kelas tanpa perlu augmentasi pengisi kuota).
+- **Rekonstruksi Grup Sesi (`88` grup pasien):** `Cyst` (`29` grup · `3.284` irisan), `Normal` (`22` grup · `5.002` irisan), `Stone` (`26` grup · `1.360` irisan), `Tumor` (`11` grup · `2.283` irisan).
+- **Pembagian Grouped Split Deterministik (0% Kebocoran):** `8.188` Latih (`68,6%`) · `1.873` Validasi (`15,7%`) · `1.868` Uji (`15,7%`).
+
+### Sampel Citra CT Uji per Kelas (Tersimpan di Repositori)
+
+| `Cyst` (Kista Ginjal) | `Normal` (Ginjal Normal) | `Stone` (Batu Ginjal) | `Tumor` (Tumor Ginjal) |
+| :---: | :---: | :---: | :---: |
+| ![Sampel Cyst](app/static/samples/cyst_sample.jpg) | ![Sampel Normal](app/static/samples/normal_sample.jpg) | ![Sampel Stone](app/static/samples/stone_sample.jpg) | ![Sampel Tumor](app/static/samples/tumor_sample.jpg) |
+
+---
+
+## 3. Audit Kebocoran Data & Perbandingan v1 vs v2
+
+Audit forensik terhadap [`artifacts/split_manifest.csv`](artifacts/split_manifest.csv) membuktikan mengapa angka ~98% pada *random slice split* bersifat semu:
+1. Sebanyak `4.594` citra (`38,5%`) memiliki resolusi non-standar (mis. `840×680`, `745×602`) yang tersusun berurutan per sesi pemindaian pasien.
+2. Pada *random split* (v1), **100% (`679/679`)** citra uji non-`512` memiliki pasangan sesi beresolusi identik di data latih, dan penebakan kelas hanya dari resolusi (tanpa melihat piksel gambar) sudah mencapai akurasi `63,86%`.
+3. Ketika kebocoran ditutup sepenuhnya pada **v2** (`max_splits_per_group = 1`, `non512_cross_split_overlap = 0`), performa uji pada pasien yang benar-benar belum pernah dilihat turun drastis — membuktikan bahwa generalisasi lintas pasien pada `88` sesi adalah tantangan klinis yang nyata:
+
+| Protokol Evaluasi | Kebocoran Sesi Non-512 | Akurasi MobileNetV2 | Macro-F1 MobileNetV2 | Akurasi ResNet50 | Macro-F1 ResNet50 |
+| --- | :---: | ---: | ---: | ---: | ---: |
+| **v1 — Random Slice Split (Bocor)** | 679 / 679 (100%) | 96,15% | 95,42% | 98,21% | 97,73% |
+| **v2 — Patient-Grouped Split (Jujur)** | **0 / 88 grup (0%)** | **45,61%** | **38,00%** | **57,12%** | **50,77%** |
+
+---
+
+## 4. Arsitektur Model & Pipeline Anti-Shortcut
+
+```text
+CT Image ─► Letterbox resize_with_pad (224×224) ─► Backbone Preprocess ([-1,1] / Caffe BGR)
+         ─► Un-Nested Functional Backbone (MobileNetV2 / ResNet50)
+         ─► GAP ─► BatchNorm ─► Dropout(0.4) ─► Dense(256, ReLU) ─► Dropout(0.3) ─► Softmax(4)
+                                      │
+                                      └─► Grad-CAM (out_relu / conv5_block3_out) ─► Unpad Overlay
+```
+
+| Komponen | MobileNetV2 | ResNet50 |
+| --- | --- | --- |
+| **Arsitektur Inti** | *Inverted residuals* + *depthwise-separable conv* | *Bottleneck residual blocks* + *skip connections* |
+| **Prapemrosesan Input** | Letterbox `224×224` + skala `[-1, 1]` | Letterbox `224×224` + Caffe BGR *zero-centered* |
+| **Target Grad-CAM** | `out_relu` | `conv5_block3_out` |
+| **Pelatihan Tahap 1** | *Backbone* beku, `Adam(1e-3)`, `label_smoothing=0.05`, maks. 10 *epoch* | Sama |
+| **Pelatihan Tahap 2** | 30 lapisan teratas non-`BatchNorm` dibuka, `Adam(1e-5)`, `ReduceLROnPlateau` | Sama |
+| **Augmentasi Latih (*On-the-Fly*)** | `RandomFlip("horizontal")`, `RandomTranslation(±8%)`, `RandomZoom(±12%)`, `RandomRotation(±6%)`, `RandomBrightness(±12%)`, `RandomContrast(±15%)` | Sama |
+| **Serialisasi** | `.keras` (`include_optimizer=False`, `safe_mode=True`, tanpa `Lambda`) | Sama |
+
+---
+
+## 5. Hasil Evaluasi & Galeri Visual Lengkap
+
+Sumber data aktual: [`artifacts/metrics.json`](artifacts/metrics.json) (dievaluasi pada `n = 1.868` irisan uji dari grup pasien yang belum pernah dilihat saat pelatihan).
+
+### Perbandingan Performa & Efisiensi Keseluruhan (v2 — Grouped Split Jujur)
+
+| Peringkat | Model | Akurasi Uji | Akurasi Val | Macro-F1 | Macro-Recall | Macro ROC-AUC | Parameter | Ukuran | Latensi Rata-Rata |
+| :---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **#1** | **ResNet50** | **57,12%** | **74,27%** | **50,77%** | **51,38%** | **0,8156** | 24,12 Juta | 164,72 MB | 252,71 ms |
+| **#2** | **MobileNetV2** | 45,61% | 71,54% | 38,00% | 39,82% | 0,7640 | **2,59 Juta** | **23,27 MB** | **163,47 ms** |
+
+### Performa Uji Per Kelas (`n = 1.868`)
+
+| Kelas | Support | Precision MobileNetV2 | Recall MobileNetV2 | F1 MobileNetV2 | Precision ResNet50 | Recall ResNet50 | F1 ResNet50 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Cyst** | 501 | 42,34% | 32,53% | 36,79% | 67,21% | **57,29%** | **61,85%** |
+| **Normal** | 771 | 77,04% | 70,95% | 73,87% | 76,94% | **73,15%** | **75,00%** |
+| **Stone** | 208 | 14,12% | 41,35% | 21,05% | 19,68% | **41,83%** | **26,77%** |
+| **Tumor** | 388 | 34,15% | 14,43% | 20,29% | 48,50% | **33,25%** | **39,45%** |
+
+### Temuan Analitis Utama
+1. **Keunggulan ResNet50 pada Pasien Baru:** Setelah kebocoran ditutup, **ResNet50** unggul telak atas **MobileNetV2** (`+11,51%` Akurasi, `+12,77%` Macro-F1, `+0,0516` Macro ROC-AUC), terutama pada kelas `Cyst` (`61,85%` vs `36,79%` F1) dan `Tumor` (`39,45%` vs `20,29%` F1). MobileNetV2 tetap `7,1×` lebih kecil (`23,27 MB`) dan `~35%` lebih cepat (`163,47 ms`).
+2. **Akar Kesulitan Generalisasi Pasien (*Patient-Level Overfitting*):** Kurva pelatihan (`03_training_curves.png`) memperlihatkan *train accuracy* mencapai `96–97%` sementara *validation* berhenti di `71–74%` dan *test* di `45–57%`. Hal ini disebabkan jumlah pasien efektif yang terbatas (`88` grup total; hanya `11` grup untuk `Tumor`) serta kecilnya ukuran lesi batu ginjal (`Stone`) pada irisan CT penuh tanpa *crop* ROI ginjal.
+3. **Verifikasi XAI Grad-CAM:** Pada `07_misclassified_examples.png`, seluruh 4 kasus memperlihatkan ResNet50 berhasil mengklasifikasikan `Cyst` (`70,6%–89,5%`) di saat MobileNetV2 salah memprediksi sebagai `Tumor` karena fokus aktivasi yang melebar ke organ sekitar.
+
+### Galeri 7 Grafik Evaluasi & Grad-CAM
+
+| 01. Distribusi Kelas Bersih | 02. Sampel Irisan CT 4 Kelas |
+| :---: | :---: |
+| ![Distribusi Kelas](artifacts/plots/01_class_distribution.png) | ![Sampel CT Grid](artifacts/plots/02_sample_ct_grid.png) |
+
+| 03. Kurva Pelatihan Dua Tahap (Grouped Split) | 04. Confusion Matrix Data Uji |
+| :---: | :---: |
+| ![Kurva Pelatihan](artifacts/plots/03_training_curves.png) | ![Confusion Matrices](artifacts/plots/04_confusion_matrices.png) |
+
+| 05. Perbandingan Recall & F1 Per Kelas | 06. Perbandingan Grad-CAM MobileNetV2 vs ResNet50 |
+| :---: | :---: |
+| ![Perbandingan Per Kelas](artifacts/plots/05_per_class_f1_comparison.png) | ![Perbandingan Grad-CAM](artifacts/plots/06_gradcam_comparison.png) |
+
+**07. Analisis Kasus Kesalahan Prediksi + Grad-CAM:**
+
+![Kasus Kesalahan Prediksi](artifacts/plots/07_misclassified_examples.png)
+
+---
+
+## 6. Langkah Instalasi & Penggunaan
+
+### A. Menjalankan Secara Lokal (Python 3.12 / 3.13)
 ```bash
 git clone https://github.com/kayeprojects/kidney-ct-uap.git
 cd kidney-ct-uap
@@ -50,112 +154,63 @@ python -m venv .venv
 # Linux/macOS:        source .venv/bin/activate
 pip install -r requirements.txt
 
-# Opsi 1 — Antarmuka Streamlit (sesuai Streamlit Community Cloud):
+# Opsi 1 — Dashboard Industrial Hardware UI (Streamlit):
 streamlit run streamlit_app.py
 
-# Opsi 2 — Antarmuka Web Kustom FastAPI (HTML/Tailwind/JS):
+# Opsi 2 — Dashboard Scientific Minimalism + Bento (FastAPI Custom Web):
 uvicorn app.main:app --host 0.0.0.0 --port 7860 --reload
 ```
-Buka `http://localhost:8501` (Streamlit) atau `http://localhost:7860` (FastAPI) pada peramban (*browser*) Anda.
+*(Jika berkas `.keras` belum ada di folder `models/`, atur variabel lingkungan `HF_MODEL_REPO="<username>/<repo-model-hf>"` agar bobot otomatis diunduh dari HuggingFace Model Hub.)*
 
-### C. Menjalankan Pengujian Unit & API
+### B. Menjalankan Pengujian Otomatis
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-### D. Menjalankan Melalui Docker (Sesuai Lingkungan HuggingFace Spaces)
-```bash
-docker build -t kidney-ct-uap .
-docker run -p 7860:7860 kidney-ct-uap
-```
+### C. Pelatihan Ulang di Google Colab GPU
+1. Unggah [`notebooks/01_train_evaluate_kidney_ct.ipynb`](notebooks/01_train_evaluate_kidney_ct.ipynb) ke Google Colab (runtime GPU).
+2. Jalankan seluruh sel untuk mereproduksi audit kebocoran, *grouped split*, pelatihan 2 tahap, 7 grafik, dan paket `kidney_ct_artifacts.zip`.
 
 ---
 
-## 3. Deskripsi Model
+## 7. Tautan Live Demo & Model Hub
 
-Kedua model menggunakan *classification head* yang identik (`GlobalAveragePooling2D → BatchNormalization → Dropout(0.3) → Dense(256, relu) → Dropout(0.2) → Dense(4, softmax)`) yang dibangun **langsung dari `base_model.input`** (graf *Functional* tidak bersarang / *un-nested*) serta **tanpa lapisan `Lambda`**, sehingga sepenuhnya kompatibel dengan deserialisasi Keras 3 `safe_mode=True` dan aliran gradien Grad-CAM.
+- **Repositori GitHub:** [github.com/kayeprojects/kidney-ct-uap](https://github.com/kayeprojects/kidney-ct-uap)
+- **Live Demo (Streamlit Community Cloud):** _Tambahkan tautan `https://<nama-app>.streamlit.app` Anda di sini_
+- **HuggingFace Model Hub (Bobot `.keras`):** _Tambahkan tautan `https://huggingface.co/<username>/<nama-repo-model>` Anda di sini_
+- **Dataset Sumber:** [kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone)
 
-| Properti | MobileNetV2 | ResNet50 |
-|---|---|---|
-| Karakteristik Arsitektur | *Inverted residuals* + *depthwise-separable convolutions* | Blok residual *bottleneck* dalam + *identity skip connections* |
-| Prapemrosesan Input | Diskalakan ke `[-1, 1]` (`x / 127.5 - 1.0`) | *Caffe BGR zero-centered* (`[103.939, 116.779, 123.68]`) |
-| Lapisan Target Grad-CAM | `out_relu` | `conv5_block3_out` |
-| Tahap 1 (*Feature Extraction*) | *Backbone* dibekukan, `Adam(1e-3)`, maks. 10 *epoch*, `EarlyStopping(patience=3)` | Sama |
-| Tahap 2 (*Fine-Tuning*) | 30 lapisan teratas non-`BatchNormalization` dibuka, `Adam(1e-5)`, maks. 12 *epoch*, `ReduceLROnPlateau` | Sama |
-| Format Ekspor | `.keras` (`include_optimizer=False`) | `.keras` (`include_optimizer=False`) |
-
-**Prapemrosesan & Augmentasi Anti-Shortcut (v2):** Input diubah ukurannya menggunakan *letterbox* (`resize_with_pad`) agar proporsi anatomi irisan koronal tidak terdistorsi. Augmentasi *on-the-fly* khusus data latih meliputi `RandomFlip("horizontal")`, `RandomTranslation(±8%)`, `RandomZoom(±12%)`, `RandomRotation(±6%)`, `RandomBrightness(±12%)`, dan `RandomContrast(±15%)` dengan `label_smoothing=0.05`. *Vertical flip* tetap ditiadakan karena tidak valid secara anatomi.
-
----
-
-## 4. Hasil dan Analisis
-
-> **Catatan Transparansi Evaluasi:** Tabel di bawah ini merupakan hasil **Eksperimen v1 (*Random Slice Split*, `n = 1.790`)** yang terbukti mengandung kebocoran sesi pasien (679/679 citra uji non-`512` berbagi sesi resolusi dengan data latih) sehingga **tidak boleh diklaim sebagai akurasi klinis pada pasien baru**. Jalankan ulang [`notebooks/01_train_evaluate_kidney_ct.ipynb`](notebooks/01_train_evaluate_kidney_ct.ipynb) (v2 — *Patient-Proxy Grouped Split*, 0 kebocoran sesi) di Colab GPU untuk mengganti bobot & memperbarui perbandingan **v1 (Bocor) vs. v2 (Jujur)**.
-
-### Perbandingan Performa & Efisiensi Keseluruhan
-
-| Model | Akurasi | Macro-F1 | Macro-Precision | Macro-Recall | Macro ROC-AUC | Parameter | Ukuran Model | Rata-Rata Latensi (ms) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **MobileNetV2** | 96,15% | 95,42% | 95,32% | 95,58% | 0,9984 | 2,59 Juta | 23,27 MB | 174,54 ms |
-| **ResNet50** | **98,21%** | **97,73%** | **98,03%** | **97,46%** | **0,9991** | 24,12 Juta | 164,72 MB | 259,35 ms |
-
-### Performa Uji Per Kelas
-
-| Kelas | Jumlah Data Uji (*Support*) | Precision MobileNetV2 | Recall MobileNetV2 | F1 MobileNetV2 | Precision ResNet50 | Recall ResNet50 | F1 ResNet50 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **Cyst** | 493 | 92,91% | 98,38% | 95,57% | 96,65% | **99,39%** | **98,00%** |
-| **Normal** | 751 | 99,04% | 95,87% | 97,43% | 99,20% | **99,07%** | **99,13%** |
-| **Stone** | 204 | 91,71% | 92,16% | 91,93% | 97,47% | **94,61%** | **96,02%** |
-| **Tumor** | 342 | 97,62% | 95,91% | 96,76% | 98,81% | **96,78%** | **97,78%** |
-
-### Temuan Analitis Utama
-1. **Trade-off Akurasi vs. Efisiensi:** **ResNet50** mengungguli **MobileNetV2** di seluruh metrik (+2,06% Akurasi, +2,31% Macro-F1, +4,09% F1 pada kelas minoritas `Stone`), berkat kapasitas representasi residual yang lebih dalam (`24,12 Juta` vs. `2,59 Juta` parameter). Sebaliknya, **MobileNetV2** berukuran **7,1× lebih kecil** (`23,27 MB` vs. `164,72 MB`) dan **~33% lebih cepat** per irisan (`174,54 ms` vs. `259,35 ms`).
-2. **Analisis Kesalahan Kelas Minoritas & Risiko Klinis:** `Stone` (`11,4%` dari data bersih) memiliki *recall* terendah pada kedua model (`92,16%` vs. `94,61%`), dengan kesalahan terbanyak berupa batu ginjal berukuran kecil yang salah diprediksi sebagai `Cyst` (`16` kasus di MobileNetV2, `8` kasus di ResNet50). Pada kelas `Tumor` (`342` irisan uji), ResNet50 menekan *false negative* menjadi `11` (`7→Cyst`, `3→Normal`, `1→Stone`) dibandingkan `14` pada MobileNetV2 (`8→Cyst`, `4→Normal`, `2→Stone`).
-3. **Peningkatan dari *Fine-Tuning* Dua Tahap:** Membuka 30 lapisan teratas non-`BatchNormalization` pada `lr=1e-5` menaikkan akurasi validasi dari ~94,0% → 96,0% (MobileNetV2) dan ~96,9% → 97,8% (ResNet50), dengan `EarlyStopping(restore_best_weights=True)` otomatis mengembalikan bobot terbaik (Epoch 11 untuk MobileNetV2, Epoch 13 untuk ResNet50) sehingga mencegah *overfitting* di akhir pelatihan.
-
-### Visualisasi Artefak Evaluasi
-
-| Distribusi Kelas Bersih | Contoh Irisan CT per Kelas |
-|---|---|
-| ![Distribusi Kelas](artifacts/plots/01_class_distribution.png) | ![Contoh Irisan CT](artifacts/plots/02_sample_ct_grid.png) |
-
-| Kurva Pelatihan Dua Tahap | Matriks Kebingungan (*Confusion Matrix*) |
-|---|---|
-| ![Kurva Pelatihan](artifacts/plots/03_training_curves.png) | ![Confusion Matrix](artifacts/plots/04_confusion_matrices.png) |
-
-| Perbandingan Recall & F1 Per Kelas | Perbandingan Grad-CAM MobileNetV2 vs ResNet50 |
-|---|---|
-| ![Perbandingan Per Kelas](artifacts/plots/05_per_class_f1_comparison.png) | ![Perbandingan Grad-CAM](artifacts/plots/06_gradcam_comparison.png) |
-
-**Analisis Kasus Kesalahan Prediksi (*Misclassified Examples*):**
-
-![Kasus Kesalahan Prediksi](artifacts/plots/07_misclassified_examples.png)
-
----
-
-## 5. Tautan Live Demo
-
-- **Aplikasi Web Live (Streamlit Community Cloud — Gratis):** _Menunggu deployment (tambahkan tautan `https://<nama-app>.streamlit.app` di sini setelah deploy)_
-- **Repositori GitHub:** `https://github.com/kayeprojects/kidney-ct-uap`
-
-### Langkah Deployment Gratis ke Streamlit Community Cloud
-Karena `resnet50_kidney_ct.keras` berukuran `164,72 MB` (melebihi batas 100 MB GitHub) dan Docker di HuggingFace Spaces kini berbayar, deployment gratis dilakukan dengan memisahkan bobot model ke **HuggingFace Model Repo** (100% gratis dengan Git LFS tak terbatas):
-
-1. **Unggah Bobot Model ke HuggingFace Model Repo (Gratis):**
-   - Buka [huggingface.co/new](https://huggingface.co/new) (pilih **Model**, *Public*, misal `<username>/kidney-ct-uap-models`).
-   - Unggah kedua berkas dari `models/` via menu *Files and versions → Add file → Upload files*:
-     - `mobilenetv2_kidney_ct.keras` (`23,27 MB`)
-     - `resnet50_kidney_ct.keras` (`164,72 MB`)
-2. **Push Kode & Artefak ke GitHub:**
-   ```bash
-   git push origin master
+### Konfigurasi Deployment Gratis (Streamlit Community Cloud)
+1. Pilih repositori `kayeprojects/kidney-ct-uap`, branch `master`, **Main file path:** `streamlit_app.py`.
+2. **Advanced settings → Python version:** `3.12` atau `3.13`.
+3. **Advanced settings → Secrets:**
+   ```toml
+   HF_MODEL_REPO = "<username>/<nama-repo-model>"
    ```
-3. **Deploy di Streamlit Community Cloud (Gratis):**
-   - Buka [share.streamlit.io](https://share.streamlit.io) → **Create app** → pilih repo `kayeprojects/kidney-ct-uap`, branch `master`, **Main file path:** `streamlit_app.py`.
-   - Klik **Advanced settings**:
-     - **Python version:** pilih **`3.12`** atau **`3.13`** (sesuai wheel `tensorflow-cpu>=2.22.0` & `keras>=3.15.1`).
-     - **Secrets:** tambahkan:
-       ```toml
-       HF_MODEL_REPO = "<username>/kidney-ct-uap-models"
-       ```
-   - Klik **Deploy!** Aplikasi akan otomatis mengunduh bobot `.keras` pada startup pertama, men-cache model di memori, dan langsung aktif dengan UI **Scientific Minimalism + Bento**.
+
+---
+
+## 8. Struktur Repositori
+
+```text
+kidney-ct-uap/
+├── .streamlit/config.toml            # Tema Industrial Hardware UI Streamlit
+├── app/
+│   ├── inference.py                  # Mesin inferensi Keras 3 + Grad-CAM ter-cache
+│   ├── main.py                       # Backend FastAPI & REST API
+│   ├── model_hub.py                  # Pengunduh bobot otomatis dari HuggingFace Hub
+│   └── static/                       # Frontend Custom Web + 4 sampel CT uji
+├── artifacts/
+│   ├── metrics.json                  # Metrik aktual v2 & audit kebocoran v1 vs v2
+│   ├── split_manifest.csv            # Manifest pembagian 11.929 irisan (88 grup)
+│   └── plots/01..07_*.png            # 7 grafik evaluasi & visualisasi Grad-CAM
+├── notebooks/
+│   └── 01_train_evaluate_kidney_ct.ipynb
+├── src/
+│   ├── config.py                     # Konstanta kelas, metadata klinis & model
+│   └── gradcam_utils.py              # Utilitas letterbox resize_with_pad & Grad-CAM
+├── tests/                            # 32 pengujian unit, API, dan notebook
+├── streamlit_app.py                  # Entrypoint Streamlit Industrial Hardware UI
+├── Dockerfile                        # Kontainer Docker Python 3.13
+└── requirements.txt
+```

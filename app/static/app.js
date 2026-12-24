@@ -556,8 +556,13 @@
         </div>`;
 
       els.kpiSplitPill.textContent = `${numFmt.format(ds.split_counts.train)} / ${numFmt.format(ds.split_counts.val)} / ${numFmt.format(ds.split_counts.test)}`;
+      const supportBadge = document.getElementById("test-support-badge");
+      if (supportBadge) {
+        supportBadge.textContent = `n = ${numFmt.format(ds.split_counts.test)} uji`;
+      }
       els.sliceNote.textContent =
-        "Dataset tidak menyertakan ID pasien. Penghapusan 517 duplikat eksak MD5 mencegah kebocoran citra identik, namun irisan berdekatan dari pasien yang sama masih dapat berada di split berbeda sehingga metrik mencerminkan generalisasi tingkat irisan (slice-level).";
+        ds.slice_level_note ||
+        "Evaluasi menggunakan pembagian berbasis grup sesi pasien agar 0 grup bocor lintas split.";
 
       // Summary Table
       const models = ["mobilenetv2", "resnet50"].filter((k) => data.models && data.models[k]);
