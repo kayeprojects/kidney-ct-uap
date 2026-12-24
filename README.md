@@ -4,7 +4,8 @@
 
 **Sistem Klasifikasi Kondisi Ginjal pada Citra CT Scan (`Cyst`, `Normal`, `Stone`, `Tumor`) Berbasis Web Menggunakan `MobileNetV2` dan `ResNet50` dengan Explainable AI (`Grad-CAM`) serta Audit Kebocoran Data (*Patient-Grouped Split*)**
 
-*Proyek Ujian Akhir Praktikum (UAP) Machine Learning 2026 — Kelas C (Kesehatan #10) · Universitas Muhammadiyah Malang*
+*Proyek Ujian Akhir Praktikum (UAP) Machine Learning : Kelas C*  
+**Rifky Rofiq — 202310370311489 · Universitas Muhammadiyah Malang** 
 
 [![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-1C1C1C?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![TensorFlow](https://img.shields.io/badge/TensorFlow-2.22%20%7C%20Keras%203.15-FF4B00?style=flat-square&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
@@ -12,7 +13,7 @@
 [![Evaluation](https://img.shields.io/badge/Split-Patient--Grouped%200%25%20Leakage-16A34A?style=flat-square)](#3-audit-kebocoran-data--perbandingan-v1-vs-v2)
 [![Dataset](https://img.shields.io/badge/Dataset-CT%20Kidney%2012.446%20Slices-20BEFF?style=flat-square&logo=kaggle&logoColor=white)](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone)
 
-[Repositori GitHub](https://github.com/kayeprojects/kidney-ct-uap) · [Notebook Pelatihan Colab](notebooks/01_train_evaluate_kidney_ct.ipynb) · [Dataset Kaggle](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone) · [Catatan Ujian Lisan](docs/oral_defense_notes.md) · [Live Demo & HF Model Hub](#7-tautan-live-demo--model-hub)
+[Repositori GitHub](https://github.com/kayeprojects/kidney-ct-uap) · [Live Demo](https://modul6-uap-rifkyrofiq-kidneyct.streamlit.app/) · [HF Model Hub](https://huggingface.co/kayeprojects/kidney-ct-uap) · [Notebook Pelatihan Colab](notebooks/01_train_evaluate_kidney_ct.ipynb) · [Dataset Kaggle](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone) · [Catatan Ujian Lisan](docs/oral_defense_notes.md)
 
 </div>
 
@@ -160,7 +161,7 @@ streamlit run streamlit_app.py
 # Opsi 2 — Dashboard Scientific Minimalism + Bento (FastAPI Custom Web):
 uvicorn app.main:app --host 0.0.0.0 --port 7860 --reload
 ```
-*(Jika berkas `.keras` belum ada di folder `models/`, atur variabel lingkungan `HF_MODEL_REPO="<username>/<repo-model-hf>"` agar bobot otomatis diunduh dari HuggingFace Model Hub.)*
+*(Jika berkas `.keras` belum ada di folder `models/`, atur variabel lingkungan `HF_MODEL_REPO="kayeprojects/kidney-ct-uap"` agar bobot otomatis diunduh dari HuggingFace Model Hub.)*
 
 ### B. Menjalankan Pengujian Otomatis
 ```bash
@@ -176,8 +177,8 @@ python -m unittest discover -s tests -v
 ## 7. Tautan Live Demo & Model Hub
 
 - **Repositori GitHub:** [github.com/kayeprojects/kidney-ct-uap](https://github.com/kayeprojects/kidney-ct-uap)
-- **Live Demo (Streamlit Community Cloud):** _Tambahkan tautan `https://<nama-app>.streamlit.app` Anda di sini_
-- **HuggingFace Model Hub (Bobot `.keras`):** _Tambahkan tautan `https://huggingface.co/<username>/<nama-repo-model>` Anda di sini_
+- **Live Demo (Streamlit Community Cloud):** [modul6-uap-rifkyrofiq-kidneyct.streamlit.app](https://modul6-uap-rifkyrofiq-kidneyct.streamlit.app/)
+- **HuggingFace Model Hub (Bobot `.keras`):** [huggingface.co/kayeprojects/kidney-ct-uap](https://huggingface.co/kayeprojects/kidney-ct-uap)
 - **Dataset Sumber:** [kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone](https://www.kaggle.com/datasets/nazmul0087/ct-kidney-dataset-normal-cyst-tumor-and-stone)
 
 ### Konfigurasi Deployment Gratis (Streamlit Community Cloud)
@@ -185,7 +186,7 @@ python -m unittest discover -s tests -v
 2. **Advanced settings → Python version:** `3.12` atau `3.13`.
 3. **Advanced settings → Secrets:**
    ```toml
-   HF_MODEL_REPO = "<username>/<nama-repo-model>"
+   HF_MODEL_REPO = "kayeprojects/kidney-ct-uap"
    ```
 
 ---
